@@ -25,6 +25,33 @@ jobs:
           channel: 'stable'
           cache: true
 
+      - name: Ensure Android project exists
+        run: |
+          if [ ! -d "android" ]; then
+            flutter create --platforms=android --org com.ahmedsabry.routerpro --project-name router_control_pro .
+          fi
+
+      - name: Enable cleartext & permissions
+        run: |
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          if [ -f "$MANIFEST" ]; then
+            python3 - << 'EOF'
+            from pathlib import Path
+            p = Path("android/app/src/main/AndroidManifest.xml")
+            txt = p.read_text(encoding="utf-8")
+            for perm in [
+                '<uses-permission android:name="android.permission.INTERNET" />',
+                '<uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />',
+                '<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />',
+            ]:
+                if perm not in txt:
+                    txt = txt.replace("<manifest", "<manifest\n    " + perm, 1) if "<application" not in txt else txt.replace("<application", perm + "\n\n    <application", 1)
+            if "android:usesCleartextTraffic=" not in txt:
+                txt = txt.replace("<application", '<application android:usesCleartextTraffic="true"', 1)
+            p.write_text(txt, encoding="utf-8")
+            EOF
+          fi
+
       - name: Install dependencies
         run: flutter pub get
 
